@@ -1,0 +1,21 @@
+image_id,rater,water_realism,reflections,mask_boundary_quality,scene_consistency,notes
+Karachi_street_scene,Usman,4,3,4,4,Realistic water texture; minor edge bleeding near parked bike tires.
+Karachi_streets,Usman,4,4,3,4,Rickshaw reflections look convincing; slight blur at distant road boundary.
+M._A._Jinnah_Road__Karachi,Usman,4,4,4,4,Smooth reflective water plane; sky reflection matches overcast lighting.
+Peshawar_university_road,Usman,4,3,4,4,Brownish standing water fits urban street drainage; median curb preserved.
+Ali_Imran_The_Mall_June_4_2004,Usman,4,4,4,4,Heritage building and tree reflections are sharp and well-aligned.
+A_usual_warm_day_in_September._Tower_of_Empress_market__located_at_Saddar__Karachi._01,Usman,3,2,3,3,Crowded market scene; water cuts through some pedestrian foot levels unnaturally.
+A_warm_September_day_show_tower_of_Empress_Market_at_Saddar_Karachi,Usman,2,2,2,3,"Dominant tower framing; very small ground patch (3.4%), hard to evaluate water realism."
+Chakwal_Jhelum_Road_-_panoramio__1_,Usman,4,3,3,4,Flooded highway with dirt shoulders; realistic murky runoff appearance.
+Denso_Hall_M.A._Jinnah_road,Usman,4,4,4,4,Historic street canyon; water fills road curb-to-curb convincingly.
+Edulji_Dinshaw_Road_Saddar_Karachi,Usman,5,4,4,5,Clean paved pedestrian street; reflections of facades and benches are excellent.
+Empress_Market_Saddar_-_panoramio,Usman,3,3,3,3,Market perimeter; slight ambiguity between sidewalk and shallow water boundary.
+Habib_Bank,Usman,2,1,2,2,"Extreme upward building angle; ground barely visible (0.9%), model mostly inactive."
+ICI_Building-2__the_Mall__Lahore_,Usman,3,3,3,4,"Water on road surface looks good, but border with adjacent lawn is a bit soft."
+Karachi_Municipal_Corporation__KMC__Head_Office_at_M.A_Jinnah_Road_-_Photo_By_Aliraza_Khatri,Usman,4,4,4,4,Plaza and foreground road cleanly submerged; red sandstone reflected nicely.
+More_Karachi_Main,Usman,4,3,4,4,Wide commercial road; plausible flood depth without unrealistic wave artifacts.
+Murree_Road_Rawalpindi,Usman,4,4,4,4,Dense traffic corridor; reflections of overhead signs and billboards are convincing.
+Seventh_Avenue__Islamabad,Usman,4,4,4,4,Islamabad avenue; clean separation between submerged asphalt and green verge.
+Tollington_market__Mall_Road__Lahore__Pakistan,Usman,4,3,4,4,Mall Road Lahore; water texture matches road grading and building base line.
+Traffic_under_the_Nagan_Flyover_-_panoramio,Usman,4,4,4,4,Dark shadowed road under flyover; muddy murky flood appearance fits stormy lighting.
+Umbrella_and_shawls_on_the_road_-_panoramio,Usman,3,2,2,3,Street vendor umbrellas on ground level; water partially overlaps vendor blankets.

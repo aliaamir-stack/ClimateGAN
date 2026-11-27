@@ -1,0 +1,21 @@
+image_id,rater,water_realism,reflections,mask_boundary_quality,scene_consistency,notes
+Karachi_street_scene,Ali,3,3,4,4,Good road flooding; slight artifact where road meets sidewalk kerb.
+Karachi_streets,Ali,4,3,3,3,Strong rickshaw reflection; water color a bit desaturated compared to scene.
+M._A._Jinnah_Road__Karachi,Ali,4,4,5,4,Very convincing flood plane; road boundaries followed accurately.
+Peshawar_university_road,Ali,3,3,4,4,Realistic water pooling; road divider barrier cleanly maintained.
+Ali_Imran_The_Mall_June_4_2004,Ali,4,4,4,4,High visual quality; tree reflections match scene illumination well.
+A_usual_warm_day_in_September._Tower_of_Empress_market__located_at_Saddar__Karachi._01,Ali,2,2,2,2,People standing in market look disconnected from water plane.
+A_warm_September_day_show_tower_of_Empress_Market_at_Saddar_Karachi,Ali,2,2,3,2,Angle is too steep; flood mask too tiny to generate meaningful scenario.
+Chakwal_Jhelum_Road_-_panoramio__1_,Ali,4,3,4,4,Water spreads naturally along the road shoulder; nice turbid texture.
+Denso_Hall_M.A._Jinnah_road,Ali,4,3,4,4,Plausible urban flood; heritage facade reflections visible in foreground.
+Edulji_Dinshaw_Road_Saddar_Karachi,Ali,4,4,5,5,Best result in the set; clean water reflections of colonial architecture.
+Empress_Market_Saddar_-_panoramio,Ali,3,2,3,3,A bit blurry at the interface between road water and shop stalls.
+Habib_Bank,Ali,1,1,2,2,Not suitable for flood generation; ground is almost entirely outside the frame.
+ICI_Building-2__the_Mall__Lahore_,Ali,3,3,4,3,Road covered well; lawn boundary slightly diffused.
+Karachi_Municipal_Corporation__KMC__Head_Office_at_M.A_Jinnah_Road_-_Photo_By_Aliraza_Khatri,Ali,4,4,4,4,Forecourt water is realistic; KMC building reflection is clear.
+More_Karachi_Main,Ali,4,3,4,4,Solid urban flood visualization; vehicles appear naturally positioned relative to water.
+Murree_Road_Rawalpindi,Ali,4,4,4,4,Consistent waterline along shopfronts; realistic road sheen.
+Seventh_Avenue__Islamabad,Ali,5,4,4,4,Wide avenue looks very realistic; green roadside contrast is sharp.
+Tollington_market__Mall_Road__Lahore__Pakistan,Ali,4,3,4,4,Good water level consistency; historic brick tones reflected softly.
+Traffic_under_the_Nagan_Flyover_-_panoramio,Ali,4,4,4,5,Heavy storm aesthetic under the overpass; high visual consistency.
+Umbrella_and_shawls_on_the_road_-_panoramio,Ali,2,2,3,3,Foreground clutter creates masking confusion near roadside merchandise.
