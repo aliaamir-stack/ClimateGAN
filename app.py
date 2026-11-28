@@ -163,13 +163,13 @@ with tab1:
                 c1, c2, c3 = st.columns(3)
                 with c1:
                     st.markdown("**1. Original Input**")
-                    st.image(input_pil, use_container_width=True)
+                    st.image(input_pil, width="stretch")
                 with c2:
                     st.markdown("**2. Predicted Mask**")
-                    st.image(mask_vis, use_container_width=True)
+                    st.image(mask_vis, width="stretch")
                 with c3:
                     st.markdown("**3. Flooded Scenario**")
-                    st.image(flooded_pil, use_container_width=True)
+                    st.image(flooded_pil, width="stretch")
 
                 st.markdown(
                     f"<p style='text-align:center;color:#b30000;font-weight:bold;font-size:1.1rem;'>{DISCLAIMER}</p>",
@@ -218,7 +218,7 @@ with tab2:
     contact_sheet = RESULTS_DIR / "contact_sheet_20_inferences.jpg"
     if contact_sheet.exists():
         with st.expander("👁️ View Full 20-Scene Contact Sheet", expanded=False):
-            st.image(str(contact_sheet), use_container_width=True)
+            st.image(str(contact_sheet), width="stretch")
 
     comparisons = sorted(INFERENCES_DIR.glob("*_comparison.jpg"))
     if not comparisons:
@@ -235,17 +235,17 @@ with tab2:
             flood_path = INFERENCES_DIR / f"{selected_stem}_flooded.png"
 
             if comp_path.exists():
-                st.image(str(comp_path), caption=f"{selected_stem} — Input | Mask | Flooded", use_container_width=True)
+                st.image(str(comp_path), caption=f"{selected_stem} — Input | Mask | Flooded", width="stretch")
 
             c_sub1, c_sub2 = st.columns(2)
             with c_sub1:
                 if mask_path.exists():
                     st.caption("Raw Predicted Mask PNG")
-                    st.image(str(mask_path), use_container_width=True)
+                    st.image(str(mask_path), width="stretch")
             with c_sub2:
                 if flood_path.exists():
                     st.caption("Full Flooded Visualisation PNG")
-                    st.image(str(flood_path), use_container_width=True)
+                    st.image(str(flood_path), width="stretch")
 
 
 # ===========================================================================
@@ -274,7 +274,7 @@ with tab3:
         st.markdown("#### Per-Image Metric Breakdown")
         st.dataframe(
             df_per[["image_id", "iou", "precision", "recall", "tp", "fp", "fn"]].sort_values("iou", ascending=False),
-            use_container_width=True
+            width="stretch"
         )
 
         st.markdown("---")
@@ -285,13 +285,13 @@ with tab3:
             st.markdown("##### 🏆 Best 5 Scenes (Highest IoU)")
             best_files = list(BEST_DIR.glob("*.jpg"))
             for b_file in best_files:
-                st.image(str(b_file), caption=b_file.stem.replace("_overlay", ""), use_container_width=True)
+                st.image(str(b_file), caption=b_file.stem.replace("_overlay", ""), width="stretch")
 
         with col_w:
             st.markdown("##### ⚠️ Worst 5 Scenes (Failure Cases)")
             worst_files = list(WORST_DIR.glob("*.jpg"))
             for w_file in worst_files:
-                st.image(str(w_file), caption=w_file.stem.replace("_overlay", ""), use_container_width=True)
+                st.image(str(w_file), caption=w_file.stem.replace("_overlay", ""), width="stretch")
     else:
         st.info("Metrics not computed yet. Run `python src/evaluate.py` to populate.")
 
@@ -325,7 +325,7 @@ with tab4:
         a4.metric("Consistency MAD", f"{df_rubric['scene_consistency_abs_diff'].mean():.2f}")
 
         st.markdown("#### Complete Rubric Review Table")
-        st.dataframe(df_rubric, use_container_width=True)
+        st.dataframe(df_rubric, width="stretch")
     else:
         st.info("Rubric files not merged yet. Run `python src/rubric.py --merge ...`.")
 
@@ -351,11 +351,11 @@ with tab5:
             col_ann1, col_ann2 = st.columns(2)
             with col_ann1:
                 st.caption("Street Image (data/eval/images/)")
-                st.image(str(chosen_img), use_container_width=True)
+                st.image(str(chosen_img), width="stretch")
             with col_ann2:
                 if chosen_mask.exists():
                     st.caption("Reference Ground-Truth Mask (data/eval/masks/)")
-                    st.image(str(chosen_mask), use_container_width=True)
+                    st.image(str(chosen_mask), width="stretch")
                 else:
                     st.warning("No corresponding mask in data/eval/masks/.")
     else:
