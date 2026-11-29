@@ -1,2 +1,2 @@
 N,iou_mean,iou_std,iou_median,precision_mean,precision_std,precision_median,recall_mean,recall_std,recall_median
-20,0.683,0.2399,0.7489,0.8778,0.1423,0.9254,0.7432,0.2605,0.8176
+20,0.4083,0.2516,0.3528,0.4294,0.255,0.3753,0.9357,0.1729,1.0

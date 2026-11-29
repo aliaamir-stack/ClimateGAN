@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw, ImageFont
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "src"))
 from metrics import compute_metrics
-from infer import run_masker
+from infer import run_masker, preprocess_image_pil, preprocess_mask_array
 
 EVAL_IMAGES = REPO_ROOT / "data" / "eval" / "images"
 EVAL_MASKS  = REPO_ROOT / "data" / "eval" / "masks"
@@ -54,17 +54,16 @@ def find_pairs():
 
 
 def load_mask_as_binary(mask_path: Path) -> np.ndarray:
-    """Load a mask PNG and return boolean np array (H,W)."""
-    m = np.array(Image.open(mask_path).convert("L"))
-    return (m > 127).astype(np.float32)
+    """Load and crop/resize a mask PNG to align with 640x640 Masker output."""
+    return preprocess_mask_array(mask_path)
 
 
 def make_overlay(img_path, pred_mask, gt_mask, out_path, label=""):
-    """Save a 3-panel overlay: input | pred | ground truth."""
+    """Save a 3-panel overlay: 640x640 cropped input | pred | ground truth."""
     SZ = 213  # ~640/3
-    img = Image.open(img_path).convert("RGB").resize((SZ, SZ))
-    pred_vis = Image.fromarray((pred_mask * 255).astype(np.uint8)).convert("RGB").resize((SZ, SZ))
-    gt_vis   = Image.fromarray((gt_mask * 255).astype(np.uint8)).convert("RGB").resize((SZ, SZ))
+    img = preprocess_image_pil(img_path).resize((SZ, SZ), Image.Resampling.BILINEAR)
+    pred_vis = Image.fromarray((pred_mask * 255).astype(np.uint8)).convert("RGB").resize((SZ, SZ), Image.Resampling.NEAREST)
+    gt_vis   = Image.fromarray((gt_mask * 255).astype(np.uint8)).convert("RGB").resize((SZ, SZ), Image.Resampling.NEAREST)
 
     combined = Image.new("RGB", (SZ * 3, SZ + 20), (30, 30, 30))
     combined.paste(img, (0, 20))
@@ -114,9 +113,10 @@ def main():
     if sim_mode:
         print("⚠  SIM SANITY MODE: Model trained on this domain; not held-out; sanity check only.\n")
 
-    OVERLAYS.mkdir(parents=True, exist_ok=True)
-    BEST_DIR.mkdir(parents=True, exist_ok=True)
-    WORST_DIR.mkdir(parents=True, exist_ok=True)
+    for d in (OVERLAYS, BEST_DIR, WORST_DIR):
+        if d.exists():
+            shutil.rmtree(d)
+        d.mkdir(parents=True, exist_ok=True)
 
     rows = []
     for img_path, mask_path in pairs:

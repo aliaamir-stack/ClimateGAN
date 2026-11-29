@@ -82,10 +82,10 @@ def load_model():
             f"Expected:\n  {masker_ckpt}\n  {painter_ckpt}\n"
         )
     try:
-        from infer import run_masker, run_painter
-        return run_masker, run_painter, None
+        from infer import run_masker, run_painter, preprocess_image_pil, preprocess_mask_array
+        return run_masker, run_painter, preprocess_image_pil, preprocess_mask_array, None
     except Exception as e:
-        return None, None, str(e)
+        return None, None, None, None, str(e)
 
 
 # ---------------------------------------------------------------------------
@@ -119,7 +119,7 @@ with tab1:
             "Model: Schmidt et al., ICLR 2022 (cc-ai/climategan)."
         )
 
-    run_masker_fn, run_painter_fn, model_err = load_model()
+    run_masker_fn, run_painter_fn, preprocess_img_fn, preprocess_mask_fn, model_err = load_model()
     if model_err:
         st.error(f"Cannot run live inference: {model_err}")
     else:
@@ -154,15 +154,15 @@ with tab1:
 
                 prog.success("✅ Inference completed!")
 
-                # Prepare visuals
-                input_pil = Image.open(tmp_path).convert("RGB")
+                # Prepare visuals aligned at exact 640x640 centre-crop (matches Masker/Painter)
+                input_pil = preprocess_img_fn(tmp_path)
                 mask_bin = (mask > threshold).astype(np.float32)
                 mask_vis = Image.fromarray((mask_bin * 255).astype(np.uint8)).convert("RGB")
 
-                st.markdown("### Results (3-Panel View)")
+                st.markdown("### Results (3-Panel View — 640×640 aligned)")
                 c1, c2, c3 = st.columns(3)
                 with c1:
-                    st.markdown("**1. Original Input**")
+                    st.markdown("**1. Preprocessed Input (640×640)**")
                     st.image(input_pil, width="stretch")
                 with c2:
                     st.markdown("**2. Predicted Mask**")
@@ -176,8 +176,8 @@ with tab1:
                     unsafe_allow_html=True,
                 )
 
-                # Burned-in watermark image for download
-                W, H = input_pil.width, input_pil.height
+                # Burned-in watermark image for download (exact 640x640 per panel)
+                W, H = 640, 640
                 download_img = Image.new("RGB", (W * 3, H + 40), (25, 25, 25))
                 download_img.paste(input_pil.resize((W, H)), (0, 40))
                 download_img.paste(mask_vis.resize((W, H)), (W, 40))
@@ -209,10 +209,10 @@ with tab1:
 # TAB 2: Inferences Gallery
 # ===========================================================================
 with tab2:
-    st.subheader("Precomputed Flood Inferences on 20 Pakistani Street Scenes")
+    st.subheader("Precomputed Flood Inferences on 20 Street Scenes (Split A)")
     st.markdown(
-        "Explore the 20 street photographs from Wikimedia Commons (Karachi, Lahore, Rawalpindi, Peshawar, Islamabad) "
-        "processed through the pretrained ClimateGAN Masker and Painter."
+        "Explore the 20 dry daylight street photographs from Wikimedia Commons (Karachi, Lahore, Rawalpindi, Peshawar, Chakwal) "
+        "processed through the pretrained ClimateGAN Masker and Painter. Kept strictly separate from the Split B evaluation set."
     )
 
     contact_sheet = RESULTS_DIR / "contact_sheet_20_inferences.jpg"
@@ -252,10 +252,10 @@ with tab2:
 # TAB 3: Quantitative Metrics
 # ===========================================================================
 with tab3:
-    st.subheader("Quantitative Evaluation — IoU, Precision, and Recall")
+    st.subheader("Quantitative Evaluation — IoU, Precision, and Recall (Held-Out Split B)")
     st.markdown(
-        "Evaluated on **N=20** benchmark street photographs against manually annotated reference masks "
-        "following the author conventions and `docs/ANNOTATION_GUIDE.md`."
+        "Evaluated on **N=20 held-out street photographs** (strictly separate from Split A demonstration images) "
+        "against manually verified 640×640 ground-truth reference masks per `docs/ANNOTATION_GUIDE.md`."
     )
 
     summary_csv = RESULTS_DIR / "metrics_summary.csv"
@@ -283,15 +283,17 @@ with tab3:
 
         with col_b:
             st.markdown("##### 🏆 Best 5 Scenes (Highest IoU)")
-            best_files = list(BEST_DIR.glob("*.jpg"))
-            for b_file in best_files:
-                st.image(str(b_file), caption=b_file.stem.replace("_overlay", ""), width="stretch")
+            for _, row in df_per.sort_values("iou", ascending=False).head(5).iterrows():
+                b_file = BEST_DIR / f"{row['image_id']}_overlay.jpg"
+                if b_file.exists():
+                    st.image(str(b_file), caption=f"{row['image_id']} (IoU={row['iou']:.3f})", width="stretch")
 
         with col_w:
             st.markdown("##### ⚠️ Worst 5 Scenes (Failure Cases)")
-            worst_files = list(WORST_DIR.glob("*.jpg"))
-            for w_file in worst_files:
-                st.image(str(w_file), caption=w_file.stem.replace("_overlay", ""), width="stretch")
+            for _, row in df_per.sort_values("iou", ascending=True).head(5).iterrows():
+                w_file = WORST_DIR / f"{row['image_id']}_overlay.jpg"
+                if w_file.exists():
+                    st.image(str(w_file), caption=f"{row['image_id']} (IoU={row['iou']:.3f})", width="stretch")
     else:
         st.info("Metrics not computed yet. Run `python src/evaluate.py` to populate.")
 
@@ -331,33 +333,60 @@ with tab4:
 
 
 # ===========================================================================
-# TAB 5: Ground-Truth Annotator
+# TAB 5: Ground-Truth Annotator & Mask Verification
 # ===========================================================================
 with tab5:
-    st.subheader("Ground-Truth Road Mask Annotation Tool")
+    st.subheader("Ground-Truth Road Mask Verification & Annotation Tool")
     st.markdown(
-        "Inspect ground-truth reference masks exported in `data/eval/masks/` "
-        "or create/modify polygon masks according to `docs/ANNOTATION_GUIDE.md`."
+        "Inspect the held-out evaluation set (**Split B**, disjoint from the Split A demo gallery) "
+        "against `docs/ANNOTATION_GUIDE.md`. You can also upload a refined binary PNG mask (0 / 255) for any scene."
     )
 
     eval_pairs = sorted(EVAL_IMAGES.glob("*.*"))
     if eval_pairs:
-        st.markdown(f"**Currently available evaluation images ({len(eval_pairs)}):**")
+        st.markdown(f"**Held-out evaluation images (`data/eval/images/`): {len(eval_pairs)} scenes**")
         chosen = st.selectbox("Select evaluation image to inspect:", [p.stem for p in eval_pairs])
         if chosen:
             chosen_img = next(EVAL_IMAGES.glob(f"{chosen}.*"))
-            chosen_mask = EVAL_MASKS / f"{chosen}.png"
+            chosen_mask = EVAL_MASKS / f"{chosen}_mask.png"
+            if not chosen_mask.exists():
+                chosen_mask = EVAL_MASKS / f"{chosen}.png"
 
-            col_ann1, col_ann2 = st.columns(2)
+            img_pil = Image.open(chosen_img).convert("RGB")
+            col_ann1, col_ann2, col_ann3 = st.columns(3)
             with col_ann1:
-                st.caption("Street Image (data/eval/images/)")
-                st.image(str(chosen_img), width="stretch")
-            with col_ann2:
-                if chosen_mask.exists():
-                    st.caption("Reference Ground-Truth Mask (data/eval/masks/)")
-                    st.image(str(chosen_mask), width="stretch")
-                else:
-                    st.warning("No corresponding mask in data/eval/masks/.")
+                st.caption("1. Preprocessed Image (640×640)")
+                st.image(img_pil, width="stretch")
+
+            if chosen_mask.exists():
+                mask_pil = Image.open(chosen_mask).convert("L")
+                m_bool = np.array(mask_pil) > 127
+                cov = float(m_bool.mean() * 100.0)
+                with col_ann2:
+                    st.caption(f"2. Ground-Truth Mask ({cov:.1f}% ground)")
+                    st.image(mask_pil, width="stretch")
+                with col_ann3:
+                    st.caption("3. Verification Overlay (Green = Ground)")
+                    arr = np.array(img_pil, dtype=np.float32)
+                    arr[m_bool, 0] *= 0.45
+                    arr[m_bool, 1] = arr[m_bool, 1] * 0.45 + 255.0 * 0.55
+                    arr[m_bool, 2] *= 0.45
+                    st.image(Image.fromarray(arr.clip(0, 255).astype(np.uint8)), width="stretch")
+            else:
+                with col_ann2:
+                    st.warning("No corresponding mask found in data/eval/masks/.")
+
+            new_mask_file = st.file_uploader(
+                f"Optional: upload replacement binary PNG mask for `{chosen}`",
+                type=["png"],
+                key="mask_override",
+            )
+            if new_mask_file is not None:
+                m_up = Image.open(new_mask_file).convert("L").resize(img_pil.size, Image.Resampling.NEAREST)
+                m_bin = Image.fromarray(((np.array(m_up) > 127).astype(np.uint8) * 255))
+                out_path = EVAL_MASKS / f"{chosen}_mask.png"
+                m_bin.save(out_path)
+                st.success(f"Saved updated binary mask -> `{out_path.name}`. Re-run `python src/evaluate.py` to refresh metrics.")
     else:
         st.info("No images in data/eval/images/. Run `python src/annotate.py --export-all` to export.")
 
@@ -392,10 +421,12 @@ with tab6:
            evaluating water realism, reflections, boundaries, and scene consistency.
 
         ### Critical Limitations & Domain Transfer Gaps
-        - **Viewpoint Sensitivity:** The Masker's spatial depth prior assumes standard street-level camera height (~1.5 m). 
-          High-angle or steep upward shots (e.g., `Habib_Bank`, clock towers) fail due to perspective distortion.
-        - **South Asian Street Clutter:** Street vendors, blankets, irregular kerbs, and close motorcycle congestion 
-          present domain transfer challenges compared to the Western suburban scenes in the training set.
+        - **Foreground Clutter Over-Masking:** On dense South Asian streets with parked cars/motorcycles, cycle-rickshaws, 
+          or crowds (e.g., `Faysal_Bank__Shahrah-e-Faisal__Karachi_2`, `Traffic_in_Mumbai`, `Shakhari_Bazar_in_Dhaka`), 
+          the Masker maintains high road recall (`0.936`) but lowers precision (`0.429`) by predicting floodwater across 
+          lower foreground obstructions. Clean unobstructed corridors (e.g., `Palm_Beach_Road` IoU `0.937`) score much higher.
+        - **Viewpoint Sensitivity:** The Masker's spatial depth prior assumes standard street-level camera perspective. 
+          Steep downward/elevated or facade-heavy views break the ground-plane prior.
         - **Hallucinated Details:** The Painter synthesises reflections and water coloration through GauGAN SPADE blocks; 
           these details are artistic simulations rather than physical hydrodynamic models.
         """

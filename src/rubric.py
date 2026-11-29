@@ -132,13 +132,13 @@ def main():
     args = parser.parse_args()
 
     if args.create:
-        # Discover images from results/
-        flood_imgs = sorted(RESULTS.glob("**/flood_*.png")) + sorted(RESULTS.glob("**/flood_*.jpg"))
-        if not flood_imgs:
-            flood_imgs = sorted((REPO_ROOT / "data" / "raw_web").glob("*.jpg"))[:20]
-        ids = [p.stem for p in flood_imgs[:20]]
-        if not ids:
-            ids = [f"image_{i:03d}" for i in range(20)]
+        # Discover Split A demo images from results/inferences/
+        flood_imgs = sorted((RESULTS / "inferences").glob("*_flooded.png"))
+        if flood_imgs:
+            ids = [p.stem[:-8] for p in flood_imgs[:20]]
+        else:
+            raw_imgs = sorted((REPO_ROOT / "data" / "raw_web").glob("*"))[:20]
+            ids = [p.stem for p in raw_imgs] or [f"image_{i:03d}" for i in range(20)]
         create_rubric(ids, args.rater)
     elif args.merge:
         merge_rubrics(args.merge[0], args.merge[1])

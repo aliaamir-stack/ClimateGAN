@@ -13,12 +13,14 @@
 
 ## 1. Project Overview & Scope
 
-This project is a scaled, practical reproduction of ClimateGAN inference:
-- **Masker:** Uses deep feature representations (DeepLabv3 / MobileNet / ResNet) to estimate flood-plausible ground regions (roads, pavements, low areas).
-- **Painter:** Uses a GauGAN SPADE generator conditioned on the predicted flood mask to synthesize water textures, surface reflections, and lighting.
-- **Inference Only:** We run the authors' released pretrained weights (`config/release-github-v1/`). No retraining is performed.
-- **CPU Fallback:** Fully adapted for systems without discrete NVIDIA GPUs (e.g., Intel UHD integrated graphics).
-- **Evaluation & Rubric:** Full quantitative evaluation (IoU, precision, recall) against reference masks and qualitative visual coherence scoring across 2 raters.
+This project is a scaled, practical reproduction of ClimateGAN inference matching [`ClimateGAN_Project_Proposal.pdf`](ClimateGAN_Project_Proposal.pdf):
+- **Masker:** Estimates flood-plausible ground regions (roads, pavements, low areas) using a DeepLabv3 encoder paired with depth, segmentation, and SPADE mask decoders.
+- **Painter:** Synthesizes floodwater textures, surface reflections, and lighting conditioned on the binary mask via a GauGAN SPADE generator.
+- **Inference Only:** Runs the authors' released pretrained checkpoints (`config/release-github-v1/`). No retraining is performed.
+- **CPU Fallback:** Adapted cleanly for Windows 11 CPU-only execution (Intel UHD integrated graphics, no CUDA GPU).
+- **Strict Data Split:**
+  - **Split A (20 scenes):** Used exclusively for qualitative demonstration (`results/inferences/`) and the 2-rater Painter visual-coherence rubric (`results/painter_rubric_merged.csv`).
+  - **Split B (20 separate scenes):** Kept completely disjoint from Split A and evaluated quantitatively against manually annotated 640×640 ground-truth masks (`data/eval/`).
 
 ---
 
@@ -26,137 +28,134 @@ This project is a scaled, practical reproduction of ClimateGAN inference:
 
 ```
 E:\genaiproj\
-├── app.py                     # Streamlit multi-tab web demo & evaluation dashboard
-├── apply_events.py            # Original ClimateGAN batch inference CLI
-├── eval_masker.py             # Authors' evaluation script (reference only)
-├── requirements-lock.txt      # Exact pinned working environment freeze
-├── config/                    # Pretrained weights (Masker & Painter)
-│   ├── model/ -> release-github-v1/model/  (directory junction)
+├── app.py                              # Streamlit 6-tab demo & evaluation dashboard
+├── apply_events.py                     # Original ClimateGAN batch inference CLI
+├── eval_masker.py                      # Authors' evaluation script (reference only)
+├── requirements-lock.txt               # Exact pinned working environment freeze
+├── ClimateGAN_Project_Proposal.pdf     # Approved course project proposal
+├── config/                             # Pretrained weights (Masker & Painter)
+│   ├── model/ -> release-github-v1/model/  (NTFS directory junction)
 │   └── release-github-v1/model/
 │       ├── masker/ (opts.yaml, checkpoints/latest_ckpt.pth ~143 MB)
 │       └── painter/ (opts.yaml, checkpoints/latest_ckpt.pth ~724 MB)
 ├── data/
-│   ├── raw_web/               # 40 real daylight street photos (Wikimedia Commons)
-│   ├── raw_own/               # Custom user photos
-│   ├── eval/                  # Benchmark evaluation set
-│   │   ├── images/            # 20 test images
-│   │   └── masks/             # Hand-annotated reference ground-truth masks
-│   ├── sim_subset/            # Mila-Simulated-Floods sanity check subset
-│   └── SOURCES.csv            # Provenance log (URL, author, license)
+│   ├── raw_web/                        # 41 curated daylight street photos (Wikimedia Commons)
+│   ├── raw_own/                        # Optional custom user photos
+│   ├── eval/                           # Held-out Split B evaluation set (20 images)
+│   │   ├── images/                     # 20 640x640 centre-cropped test images
+│   │   └── masks/                      # 20 binary 0/255 reference ground-truth masks
+│   ├── sim_subset/                     # Mila-Simulated-Floods staging folder
+│   └── SOURCES.csv                     # Image provenance log (URL, author, licence)
 ├── docs/
-│   ├── ANNOTATION_GUIDE.md    # Guide for annotating ground truth flood masks
-│   ├── AUTHOR_EVAL_NOTES.md   # Analysis of authors' evaluation logic
-│   ├── COMPAT_LOG.md          # Full log of environment compatibility changes
-│   ├── PIPELINE.md            # Masker + Painter pipeline documentation
-│   └── MILA_SIMULATED_FLOODS_README.md # Mila dataset documentation
+│   ├── ANNOTATION_GUIDE.md             # Ground-truth flood mask labelling rules
+│   ├── AUTHOR_EVAL_NOTES.md            # Analysis of authors' evaluation logic
+│   ├── COMPAT_LOG.md                   # Compatibility patch log (Entries 001–008)
+│   ├── FINAL_REPORT.md                 # Course final reproduction report
+│   ├── MILA_SIMULATED_FLOODS_README.md # Upstream dataset documentation
+│   └── PIPELINE.md                     # Masker + Painter preprocessing & pipeline spec
 ├── results/
-│   ├── contact_sheet_raw.jpg  # Contact sheet of raw candidate images
-│   ├── contact_sheet_20_inferences.jpg # 20-scene inference contact sheet
-│   ├── sample_flooded.png     # Test flooded synthesis output
-│   ├── inferences/            # Inferred masks, flooded PNGs, and 3-panel strips
-│   ├── overlays/              # 3-panel evaluation overlays (Input | Pred | GT)
-│   ├── best_5/                # Top 5 highest IoU evaluation overlays
-│   ├── worst_5/               # Top 5 failure case evaluation overlays
-│   ├── metrics_per_image.csv  # Detailed IoU, precision, recall per scene
-│   ├── metrics_summary.csv    # Summary statistics (mean, std, median)
-│   ├── painter_rubric_Usman.csv  # Rater 1 (Usman Khalid) qualitative scores
-│   ├── painter_rubric_Ali.csv    # Rater 2 (Ali Aamir Khan) qualitative scores
-│   └── painter_rubric_merged.csv # Merged scores & inter-rater agreement (MAD)
+│   ├── contact_sheet_raw.jpg           # Contact sheet of curated Wikimedia raw images
+│   ├── contact_sheet_20_inferences.jpg # 20-scene Split A master gallery sheet
+│   ├── sample_flooded.png              # Representative flooded street output
+│   ├── inferences/                     # Split A masks, flooded PNGs, and 3-panel strips
+│   ├── overlays/                       # Split B 3-panel evaluation overlays (Input | Pred | GT)
+│   ├── best_5/                         # Top 5 highest-IoU Split B overlays
+│   ├── worst_5/                        # Top 5 failure-case Split B overlays
+│   ├── metrics_per_image.csv           # Detailed IoU, precision, recall per Split B scene
+│   ├── metrics_summary.csv             # Summary statistics across N=20 Split B scenes
+│   ├── painter_rubric.csv              # Blank Split A rubric template
+│   ├── painter_rubric_Usman.csv        # Rater 1 (Usman Khalid) qualitative scores
+│   ├── painter_rubric_Ali.csv          # Rater 2 (Ali Aamir Khan) qualitative scores
+│   └── painter_rubric_merged.csv       # Merged scores & inter-rater agreement (MAD)
 ├── src/
-│   ├── fetch_commons.py       # Rate-limited Wikimedia API image scraper
-│   ├── infer.py               # Masker & Painter Python inference wrappers
-│   ├── metrics.py             # Binary IoU, Precision, and Recall functions
-│   ├── evaluate.py            # Evaluation pipeline & overlay generation
-│   ├── annotate.py            # Ground-truth road polygon mask export tool
-│   └── rubric.py              # Qualitative Painter review scoring tool
+│   ├── fetch_commons.py                # EXIF-aware Wikimedia API image fetcher & filter
+│   ├── infer.py                        # Masker & Painter CPU wrappers + 640x640 preprocessors
+│   ├── run_batch_demo.py               # Split A batch inference + gallery builder
+│   ├── annotate.py                     # Held-out Split B polygon rasterizer & exporter
+│   ├── metrics.py                      # Binary IoU, Precision, and Recall functions
+│   ├── evaluate.py                     # Split B evaluation runner & overlay generator
+│   └── rubric.py                       # Qualitative Painter rubric creation & merge tool
 └── tests/
-    └── test_metrics.py        # 14 pytest unit tests with known toy masks
+    └── test_metrics.py                 # 14 pytest unit tests verifying metric math
 ```
 
 ---
 
-## 3. Quantitative Evaluation Results
+## 3. Quantitative Evaluation Results (Held-Out Split B, N=20)
 
-Evaluated on **N=20** benchmark Pakistani street photographs against reference road masks per `docs/ANNOTATION_GUIDE.md`:
+Because the full Mila-Simulated-Floods dataset is hosted solely as multi-gigabyte archives (exceeding course storage/transfer constraints without partial downloads), we followed our proposal contingency plan and manually annotated **20 separate held-out street scenes** (`data/eval/`) per `docs/ANNOTATION_GUIDE.md`. Both predicted and reference masks are evaluated in the exact `640×640` EXIF-corrected centre-crop frame (`src/evaluate.py`).
 
-| Metric | Mean ± Std | Median | Description |
+| Metric | Mean ± Std | Median | Interpretation |
 | :--- | :--- | :--- | :--- |
-| **Intersection over Union (IoU)** | **0.6830 ± 0.2399** | **0.7489** | Overall spatial overlap between predicted and reference road mask |
-| **Precision** | **0.8778 ± 0.1423** | **0.9254** | Accuracy of flood mask (low false-positive flood on walls/sky) |
-| **Recall** | **0.7432 ± 0.2605** | **0.8176** | Completeness of road detection |
+| **Intersection over Union (IoU)** | **0.4083 ± 0.2516** | **0.3528** | Sensitive to foreground vehicles/crowds over-masked as floodable road |
+| **Precision** | **0.4294 ± 0.2550** | **0.3753** | High false positives when dense motorcycles/rickshaws/pedestrians occupy the street |
+| **Recall** | **0.9357 ± 0.1729** | **1.0000** | Masker consistently covers virtually all visible road surfaces |
 
-### Key Findings & Failure Case Analysis
-- **Top Performing Scenes (IoU > 0.90):**
-  - `Edulji_Dinshaw_Road_Saddar_Karachi` (IoU: 0.945, Prec: 0.951, Rec: 0.993) — Clean road surfaces with distinct building bases.
-  - `Murree_Road_Rawalpindi` (IoU: 0.927, Prec: 0.930, Rec: 0.996) — Broad multi-lane asphalt highway.
-  - `Chakwal_Jhelum_Road` (IoU: 0.920, Prec: 0.920, Rec: 1.000) — Open highway road corridor.
-- **Failure Cases (Domain Transfer Gaps):**
-  - `Habib_Bank` (IoU: 0.087): Extreme low-angle framing looking up at a skyscraper. The ground plane is mostly outside the frame, breaking the Masker's spatial perspective prior.
-  - `Seventh_Avenue_Islamabad` (IoU: 0.318): Wide green verges and dense roadside vegetation lead to under-segmentation of the road surface.
-  - `Karachi_street_scene` (IoU: 0.360): Heavy clutter of parked motorcycles, carts, and pedestrians creates partial occlusions.
+### Representative Successes & Failure Cases
+- **Best Performing Scenes (Clean Unobstructed Roads):**
+  - `Palm_Beach_Road__Belapur__Navi_Mumbai` (**IoU: 0.937**, Prec: 0.937, Rec: 1.000) — Clean multi-lane boulevard; Masker separates road from high-rise skyline and shoulder cars accurately.
+  - `A_View_of_Connaught_Place__New_Delhi` (**IoU: 0.817**, Prec: 0.817, Rec: 1.000) — Paved plaza and road cleanly bounded below colonnade and trees.
+  - `25_Feb_2011_Colombo_Kilmore_looking_north` (**IoU: 0.807**, Prec: 0.807, Rec: 1.000) — Clear street lane cleanly segmented below rubble curb.
+- **Representative Failure Cases (Dense Clutter & Foreground Occlusion):**
+  - `Faysal_Bank__Shahrah-e-Faisal__Karachi_2` (**IoU: 0.042**, Prec: 0.042, Rec: 1.000) — Parked white car and dense row of motorcycles fill the foreground pavement; Masker blankets the lower half regardless.
+  - `Traffic_in_Mumbai` (**IoU: 0.079**, Prec: 0.079, Rec: 1.000) — Dense pedestrian market crowd and delivery van; Masker predicts water across standing pedestrians.
+  - `Shakhari_Bazar_in_Dhaka` (**IoU: 0.098**, Prec: 0.106, Rec: 0.584) — Narrow bazaar alley packed with rickshaws and riders.
 
 ---
 
-## 4. Qualitative Rubric (Painter Visual Coherence)
+## 4. Qualitative Painter Rubric (Split A, N=20 × 2 Raters)
 
-Evaluated independently by two raters (**Usman Khalid** and **Ali Aamir Khan**) across 20 scenes on a 1–5 scale:
+Evaluated independently on the 20 Split A inference outputs by **Usman Khalid** and **Ali Aamir Khan** (1–5 scale):
 
-| Dimension | Mean Score (1–5) | Inter-Rater Agreement (MAD) | Qualitative Observation |
+| Dimension | Mean Score (1–5) | Inter-Rater Agreement (MAD) | Key Observation |
 | :--- | :--- | :--- | :--- |
-| **Water Realism** | **3.52 ± 0.87** | **0.35 ± 0.48** | Realistic turbidity and muddy storm runoff texture on asphalt. |
-| **Reflections** | **3.12 ± 0.87** | **0.15 ± 0.36** | High agreement; rickshaw/tree reflections are plausible but occasionally diffuse. |
-| **Boundary Quality** | **3.58 ± 0.77** | **0.35 ± 0.48** | Follows curb lines well; small bleeding on tire contact points. |
-| **Scene Consistency** | **3.67 ± 0.75** | **0.25 ± 0.43** | Maintains building architecture and lighting tone across overcast scenes. |
+| **Water Realism** | **3.45 ± 0.71** | **0.10 ± 0.30** | Convincing turbid/brownish runoff texture on open highways and boulevards. |
+| **Reflections** | **3.15 ± 0.69** | **0.40 ± 0.49** | Plausible facade & tree reflections (e.g., `Saddar_Town`, `Denso_Hall`), softer in heavy glare. |
+| **Mask Boundary Quality** | **3.20 ± 1.03** | **0.20 ± 0.40** | Strong curb tracking on uncluttered avenues; degrades sharply in crowds (`Karachi_street_scene`). |
+| **Scene Consistency** | **3.45 ± 0.84** | **0.10 ± 0.30** | Preserves dry upper architecture/overpasses (`Murree_Road`), struggles when gridlocked cars smear. |
 
 ---
 
 ## 5. How to Run
 
-### A. Run Interactive Streamlit Dashboard
+### A. Launch Interactive Streamlit Dashboard
 ```powershell
+cd E:\genaiproj
 .\venvs\cgan\Scripts\streamlit run app.py
 ```
-Open `http://localhost:8501` to access all 6 tabs:
-1. **Live Inference Demo:** Upload any image, run Masker + Painter, and download watermarked scenarios.
-2. **Inferences Gallery:** Browse all 20 precomputed Pakistani street scenes.
-3. **Quantitative Metrics:** Inspect IoU, Precision, Recall, and view Best 5 / Worst 5 overlays.
-4. **Painter Rubric:** Review ratings, mean scores, and inter-rater agreement.
-5. **Ground-Truth Annotator:** View and inspect exported benchmark masks.
-6. **Project Overview & Ethics:** Review course details and limitations.
+Open `http://localhost:8501` for all 6 tabs: Live Inference Demo, Split A Gallery, Split B Quantitative Metrics & Best/Worst 5, Painter Rubric, Ground-Truth Verification Tool, and Project Ethics.
 
-### B. Run Unit Tests (Metric Verification)
+### B. Verify Metric Unit Tests
 ```powershell
 .\venvs\cgan\Scripts\pytest tests/test_metrics.py -v
 ```
-*(All 14 unit tests pass verifying perfect match, disjoint, overlap, empty masks, and thresholding).*
+*(14/14 tests pass verifying perfect match, disjoint, partial overlap, empty masks, nearest-neighbour resizing, and custom thresholds).*
 
-### C. Run Evaluation Pipeline
+### C. Re-run Split A Demo Batch & Split B Evaluation
 ```powershell
-.\venvs\cgan\Scripts\python src/evaluate.py
-```
-Outputs `results/metrics_per_image.csv`, `results/metrics_summary.csv`, and overlays in `results/best_5/` and `results/worst_5/`.
+# Re-generate Split A (20 demo inferences + contact sheet)
+.\venvs\cgan\Scripts\python src/run_batch_demo.py
 
-### D. Export Ground-Truth Masks
-```powershell
+# Re-export Split B reference masks and evaluate Masker
 .\venvs\cgan\Scripts\python src/annotate.py --export-all
-```
+.\venvs\cgan\Scripts\python src/evaluate.py
 
-### E. Merge Rubric Ratings
-```powershell
+# Re-merge Painter rubrics
 .\venvs\cgan\Scripts\python src/rubric.py --merge results/painter_rubric_Usman.csv results/painter_rubric_Ali.csv
 ```
 
 ---
 
-## 6. Compatibility Adaptations
+## 6. Environment & Compatibility Summary
 
-| Original Code Requirement | Issue on Modern Windows CPU | Applied Adaptation |
+| Original Code Requirement | Issue on Windows 11 Python 3.11 CPU | Applied Adaptation |
 | :--- | :--- | :--- |
-| `torch==1.7.0` | No Windows CPU wheel on Py3.11 | Upgraded to `torch==2.2.2+cpu` |
-| NumPy 2.x | PyTorch 2.2 was built for NumPy 1.x | Pinned `numpy==1.26.4` and `pandas==2.3.3` |
-| `kornia` latest | Needed `torch.uint16` (PyTorch 2.5+) | Pinned `kornia==0.6.8` |
-| `comet_ml` | Crashes without external API key | Added zero-dependency mock stub in `src/infer.py` |
-| Hardcoded `.cuda()` | Crashed without NVIDIA GPU | Intercepted in `src/infer.py` via dynamic CPU redirection |
-| `opts.yaml` model paths | Referenced `config/model/` | Created Windows NTFS junction `config\model` |
+| `torch==1.7.0` | No Python 3.11 Windows wheel | Installed `torch==2.2.2+cpu`, `torchvision==0.17.2+cpu` |
+| `numpy>=2.0` / `pyarrow>=26` | PyTorch 2.2 requires NumPy 1.x; PyArrow 26 requires NumPy 2.0 | Pinned `numpy==1.26.4`, `pandas==2.3.3`, `pyarrow==15.0.2` |
+| `kornia` latest | Used `torch.uint16` (PyTorch 2.5+) | Pinned `kornia==0.6.8` |
+| `comet_ml` | Fails without external API key | Added stub module in `src/infer.py` |
+| Hardcoded `.cuda()` | Crashes on CPU-only machine | Monkey-patched `.cuda()` & `torch.load` in `src/infer.py` |
+| `opts.yaml` checkpoint paths | Looked in `config/model/` | Created NTFS junction `config\model` -> `config\release-github-v1\model` |
+| EXIF orientation & crop alignment | Rotated JPEGs & stretched overlays | Added `exif_transpose` + unified 640×640 centre-crop helpers |
 
-Full details and diffs are logged in [`docs/COMPAT_LOG.md`](docs/COMPAT_LOG.md).
+See [`docs/COMPAT_LOG.md`](docs/COMPAT_LOG.md) for full details.

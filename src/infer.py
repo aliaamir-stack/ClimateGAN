@@ -15,7 +15,7 @@ from pathlib import Path
 from functools import lru_cache
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 # ---------------------------------------------------------------------------
 # Suppress optional comet_ml import in apply_events / trainer
@@ -47,8 +47,6 @@ def _cpu_torch_load(*a, **kw):
     return _orig_torch_load(*a, **kw)
 torch.load = _cpu_torch_load
 from skimage.transform import resize as ski_resize
-from skimage.color import rgba2rgb
-import skimage.io as skio
 
 # Root of the project
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -91,37 +89,51 @@ def _load_trainer():
     return trainer
 
 
+def preprocess_image_pil(image_path: str | Path, target_size: int = TARGET_SIZE) -> Image.Image:
+    """
+    EXIF-correct, resize smallest side to target_size, and centre-crop to target_size×target_size.
+    Matches eval_masker.crop_and_resize / apply_events preprocessing exactly.
+    """
+    img = ImageOps.exif_transpose(Image.open(str(image_path))).convert("RGB")
+    w, h = img.size
+    if h < w:
+        new_h, new_w = target_size, int(round(target_size * w / h))
+    else:
+        new_h, new_w = int(round(target_size * h / w)), target_size
+    img_r = img.resize((new_w, new_h), Image.Resampling.BILINEAR)
+    left = (new_w - target_size) // 2
+    top = (new_h - target_size) // 2
+    return img_r.crop((left, top, left + target_size, top + target_size))
+
+
+def preprocess_mask_array(mask_path: str | Path, target_size: int = TARGET_SIZE) -> np.ndarray:
+    """
+    Load a ground-truth binary mask PNG, apply identical EXIF + smallest-side-640 + centre-crop
+    with nearest-neighbour interpolation (order=0) so it aligns pixel-for-pixel with Masker output.
+    Returns float32 array of shape (target_size, target_size) in {0.0, 1.0}.
+    """
+    mask = ImageOps.exif_transpose(Image.open(str(mask_path))).convert("L")
+    w, h = mask.size
+    if h < w:
+        new_h, new_w = target_size, int(round(target_size * w / h))
+    else:
+        new_h, new_w = int(round(target_size * h / w)), target_size
+    mask_r = mask.resize((new_w, new_h), Image.Resampling.NEAREST)
+    left = (new_w - target_size) // 2
+    top = (new_h - target_size) // 2
+    mask_c = mask_r.crop((left, top, left + target_size, top + target_size))
+    arr = np.array(mask_c)
+    return (arr > 127).astype(np.float32)
+
+
 def _read_and_preprocess(image_path: str | Path) -> np.ndarray:
     """
-    Read an image and return a float32 numpy array in [-1, 1] of shape (H, W, 3).
-    Resizes smallest side to TARGET_SIZE then centre-crops to TARGET_SIZE×TARGET_SIZE.
+    Read an image (with EXIF orientation correction) and return a float32 numpy array
+    in [-1, 1] of shape (TARGET_SIZE, TARGET_SIZE, 3).
     """
-    img = skio.imread(str(image_path))
-    if img.ndim == 2:
-        img = np.stack([img] * 3, axis=-1)
-    if img.shape[-1] == 4:
-        img = np.uint8(rgba2rgb(img) * 255)
-
-    # resize keeping aspect ratio
-    h, w = img.shape[:2]
-    if h < w:
-        new_h, new_w = TARGET_SIZE, int(TARGET_SIZE * w / h)
-    else:
-        new_h, new_w = int(TARGET_SIZE * h / w), TARGET_SIZE
-
-    img_r = ski_resize(img, (new_h, new_w), preserve_range=True, anti_aliasing=True)
-    img_r = img_r.astype(np.uint8)
-
-    # centre crop
-    H, W = img_r.shape[:2]
-    top = (H - TARGET_SIZE) // 2
-    left = (W - TARGET_SIZE) // 2
-    img_c = img_r[top:top + TARGET_SIZE, left:left + TARGET_SIZE]
-
-    # scale to [0,1] then [-1,1]
-    img_f = img_c.astype(np.float32) / 255.0
-    img_norm = (img_f - 0.5) * 2.0
-    return img_norm
+    img_c = preprocess_image_pil(image_path, target_size=TARGET_SIZE)
+    img_f = np.asarray(img_c, dtype=np.float32) / 255.0
+    return (img_f - 0.5) * 2.0
 
 
 def _np_to_tensor(arr: np.ndarray) -> torch.Tensor:

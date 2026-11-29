@@ -18,7 +18,7 @@ from datetime import date
 from io import BytesIO
 
 import requests
-from PIL import Image
+from PIL import Image, ImageOps
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RAW_WEB = REPO_ROOT / "data" / "raw_web"
@@ -91,6 +91,15 @@ def search_commons_images(query, limit=10):
         author = re.sub(r"<[^>]+>", "", author).strip() or "Wikimedia contributor"
         src_url = ii.get("descriptionurl", url)
         raw_title = page.get("title", "").replace("File:", "").strip()
+        low_title = raw_title.lower()
+        skip_words = [
+            "map", "osm", "radar", "umbra", "satellite", "aerial", "night",
+            "interior", "museum_@", "memorial", "obelisk", "lake", "river",
+            "1900", "ca.", "crest", "logo", "flag", "diagram", "flood",
+            "panoramic_view_from_air", "moon", "evening", "sunset", "portrait",
+        ]
+        if any(w in low_title for w in skip_words) or low_title.endswith(".tif"):
+            continue
         safe_name = re.sub(r"[^\w\.\-]", "_", raw_title)
 
         results.append({
@@ -104,7 +113,7 @@ def search_commons_images(query, limit=10):
 
 
 def download_and_resize(info, dest_dir, max_dim=1280):
-    """Download image, resize to max_dim, save as JPEG/PNG."""
+    """Download image, apply EXIF orientation, resize to max_dim, save as JPEG/PNG."""
     dest = dest_dir / info["filename"]
     if dest.exists() and dest.stat().st_size > 1000:
         return dest
@@ -112,7 +121,7 @@ def download_and_resize(info, dest_dir, max_dim=1280):
         r = requests.get(info["url"], headers=HEADERS, timeout=25)
         if r.status_code != 200:
             return None
-        img = Image.open(BytesIO(r.content)).convert("RGB")
+        img = ImageOps.exif_transpose(Image.open(BytesIO(r.content))).convert("RGB")
         w, h = img.size
         if max(w, h) > max_dim:
             img.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
@@ -193,37 +202,63 @@ def main():
     ]
 
     seen = set()
-    collected = []
+    existing_sources = set()
+    if SOURCES_CSV.exists():
+        with open(SOURCES_CSV, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                existing_sources.add(row["filename"])
+    existing_files = {p.name for p in RAW_WEB.glob("*") if p.is_file()}
+    seen.update(existing_files)
 
+    search_queries = [
+        "Mumbai street traffic",
+        "Connaught Place New Delhi street",
+        "Delhi road traffic",
+        "Dhaka street rickshaw traffic",
+        "Colombo street road traffic",
+        "Kathmandu street traffic",
+        "Lahore road traffic",
+        "Islamabad road street",
+        "Rawalpindi road traffic",
+        "Karachi traffic road",
+        "Kolkata street traffic",
+        "Chennai street road",
+    ]
+
+    collected = []
+    need = max(0, 44 - len(existing_files))
     for q in search_queries:
-        if len(collected) >= TARGET:
+        if len(collected) >= need + 20:
             break
         print(f"Searching: '{q}' ...")
-        hits = search_commons_images(q, limit=8)
+        hits = search_commons_images(q, limit=10)
         for h in hits:
             if h["filename"] not in seen:
                 seen.add(h["filename"])
                 collected.append(h)
         time.sleep(RATE_LIMIT)
 
-    print(f"\nDiscovered {len(collected)} candidates with valid open licenses.")
+    print(f"\nDiscovered {len(collected)} new candidates with valid open licenses.")
     print("Downloading and resizing thumbnails to data/raw_web/ ...\n")
 
     downloaded = []
     source_records = []
     for info in collected:
+        if len(existing_files) + len(downloaded) >= 44:
+            break
         local = download_and_resize(info, RAW_WEB)
         if local:
             downloaded.append(local)
-            source_records.append(info)
-            print(f"  ✓ {local.name}")
-        if len(downloaded) >= TARGET:
-            break
+            if info["filename"] not in existing_sources:
+                source_records.append(info)
+                existing_sources.add(info["filename"])
+            print(f"  + {local.name}")
 
-    print(f"\nTotal downloaded: {len(downloaded)} images.")
-    append_sources(source_records)
-    print(f"Updated data/SOURCES.csv ({len(source_records)} entries).")
-    build_contact_sheet(downloaded, CONTACT_SHEET)
+    print(f"\nDownloaded {len(downloaded)} new images (total in raw_web: {len(list(RAW_WEB.glob('*')))}).")
+    if source_records:
+        append_sources(source_records)
+        print(f"Updated data/SOURCES.csv (+{len(source_records)} entries).")
+    build_contact_sheet(sorted(RAW_WEB.glob("*")), CONTACT_SHEET)
     print("\nPhase 2 fetch complete.")
 
 

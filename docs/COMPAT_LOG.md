@@ -62,3 +62,21 @@ No retraining; inference only.
 - **Fix:** Created an NTFS Directory Junction from `config\model` to `config\release-github-v1\model`:
   `cmd /c mklink /J config\model config\release-github-v1\model`
 - **Why:** Cleanly resolves weight checkpoint paths for both `apply_events.py` and custom scripts without altering the authors' YAML configurations.
+
+---
+
+## Entry 007 — PyArrow & Streamlit `width` API Compatibility
+
+- **File:** `requirements-lock.txt`, `app.py`
+- **Problem:** `pyarrow 26.x` requires `numpy>=2.0`, causing `ImportError: pyarrow requires NumPy 2.0 or newer, found 1.26.4` when calling `st.dataframe()`. Additionally, Streamlit `1.67.0` deprecated `use_container_width=True`.
+- **Fix:** Downgraded to `pyarrow==15.0.2` (`pip install "pyarrow<16"`) and replaced all `use_container_width=True` calls in `app.py` with `width="stretch"`.
+- **Why:** Keeps NumPy 1.26.4 working with PyTorch 2.2 while restoring error-free interactive DataFrame rendering in Streamlit.
+
+---
+
+## Entry 008 — EXIF Orientation & 640×640 Centre-Crop Spatial Alignment
+
+- **File:** `src/fetch_commons.py`, `src/infer.py`, `src/evaluate.py`, `app.py`
+- **Problem:** `skimage.io.imread` ignores JPEG EXIF `Orientation` tags (causing portrait street images to rotate sideways), and comparing `640×640` centre-cropped Masker outputs directly against uncropped full-resolution inputs/masks caused spatial stretching mismatches.
+- **Fix:** Added `PIL.ImageOps.exif_transpose()` in `fetch_commons.py` and `infer.py`, added `preprocess_image_pil()` and `preprocess_mask_array()` (nearest-neighbour for masks, matching `eval_masker.crop_and_resize`), and aligned `evaluate.py` and `app.py` to operate in the exact `640×640` centre-cropped coordinate frame.
+- **Why:** Ensures every pixel in `Input | Pred Mask | GT Mask` and `Input | Mask | Flooded` corresponds identically across non-square inputs.
